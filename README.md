@@ -6,10 +6,11 @@ A complete FreeCell solitaire Progressive Web App built for iPhone portrait scre
 
 - Classic FreeCell: 8 cascades, 4 free cells, 4 foundations.
 - Microsoft numbered deals `#1` and up, plus **Random Deal** and **Restart Deal**.
-- Tap a card to select it, tap again for a smart auto-move, or tap a destination.
-- Drag a single card or a valid sequence.
+- Tap a movable card to smart-move it immediately (foundation, then a matching cascade, then an empty cascade, then a free cell).
+- Drag a single card or a valid sequence to choose a specific destination.
+- Foundations sit on the left of the top row and free cells sit on the right.
 - **Undo**, **Hint**, toggleable safe auto-foundation, and **Auto** when every remaining cascade is ordered.
-- Low-move scoring: start at 1000, lose 8 points for every move past 52, par 90.
+- Low-move scoring: start at 1000, lose 8 points for every move past 52, par 90. Moves, score, par, and time stay off the playfield and appear on the win screen and in Statistics.
 
 ## Deploy the static site
 
