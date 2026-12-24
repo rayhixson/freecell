@@ -10,7 +10,7 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="FreeCell" />
-    <meta name="theme-color" content="#0b3d28" />
+    <meta name="theme-color" content="#0d6a38" />
     <meta name="description" content="FreeCell solitaire PWA for iPhone. Play classic Microsoft deals offline." />
     <title>FreeCell</title>
     <link rel="manifest" href="./manifest.webmanifest" />
@@ -30,31 +30,12 @@
           </div>
           <button type="button" id="btn-stats" class="icon-btn" aria-label="Statistics">★</button>
         </div>
-        <div class="hud-stats">
-          <div class="hud-chip">
-            <span>Moves</span>
-            <strong id="moves-value">0</strong>
-          </div>
-          <div class="hud-chip">
-            <span>Score</span>
-            <strong id="score-value">1000</strong>
-          </div>
-          <div class="hud-chip">
-            <span>Par 90</span>
-            <strong id="par-value" data-par="under">Under Par</strong>
-          </div>
-          <div class="hud-chip">
-            <span>Time</span>
-            <strong id="timer-value">00:00</strong>
-          </div>
-        </div>
       </header>
 
       <main class="table" id="table">
-        <section class="top-row" aria-label="Free cells and foundations">
-          <div id="free-cells" class="pile-row"></div>
-          <div class="row-gap" aria-hidden="true"></div>
+        <section class="top-row" aria-label="Foundations and free cells">
           <div id="foundations" class="pile-row"></div>
+          <div id="free-cells" class="pile-row"></div>
         </section>
         <section id="cascades" class="cascades" aria-label="Cascades"></section>
         <p id="hint-banner" class="hint-banner" hidden></p>
@@ -99,6 +80,14 @@
           <h2 id="stats-title">Statistics</h2>
           <button type="button" class="icon-btn" data-close="stats-modal" aria-label="Close">✕</button>
         </div>
+        <p class="sheet-kicker">This game</p>
+        <dl class="stats-grid">
+          <div><dt>Moves</dt><dd id="stat-moves">0</dd></div>
+          <div><dt>Score</dt><dd id="stat-score">1000</dd></div>
+          <div><dt>Par</dt><dd id="stat-par">Under Par</dd></div>
+          <div><dt>Time</dt><dd id="stat-time">00:00</dd></div>
+        </dl>
+        <p class="sheet-kicker">All-time</p>
         <dl class="stats-grid">
           <div><dt>Played</dt><dd id="stat-played">0</dd></div>
           <div><dt>Won</dt><dd id="stat-won">0</dd></div>
@@ -116,12 +105,20 @@
         <p class="eyebrow">You won</p>
         <h2 id="win-deal">Deal #1</h2>
         <p id="win-best" class="best-badge" hidden>New Personal Best!</p>
+        <p class="sheet-kicker">This game</p>
         <dl class="win-stats">
           <div><dt>Moves</dt><dd id="win-moves">0</dd></div>
           <div><dt>Score</dt><dd id="win-score">0</dd></div>
           <div><dt>Rating</dt><dd id="win-rating">—</dd></div>
           <div><dt>Par</dt><dd id="win-par">—</dd></div>
           <div><dt>Time</dt><dd id="win-time">00:00</dd></div>
+        </dl>
+        <p class="sheet-kicker">All-time</p>
+        <dl class="win-stats">
+          <div><dt>Won</dt><dd id="win-won">0</dd></div>
+          <div><dt>Win rate</dt><dd id="win-rate">0%</dd></div>
+          <div><dt>Fewest moves</dt><dd id="win-fewest">—</dd></div>
+          <div><dt>Best score</dt><dd id="win-best-score">—</dd></div>
         </dl>
         <div class="win-actions">
           <button type="button" id="win-replay" class="sheet-btn">Replay</button>

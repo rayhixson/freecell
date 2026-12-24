@@ -8,11 +8,8 @@
 
   const els = {
     app: document.getElementById("app"),
+    table: document.getElementById("table"),
     dealLabel: document.getElementById("deal-label"),
-    movesValue: document.getElementById("moves-value"),
-    scoreValue: document.getElementById("score-value"),
-    parValue: document.getElementById("par-value"),
-    timerValue: document.getElementById("timer-value"),
     freeCells: document.getElementById("free-cells"),
     foundations: document.getElementById("foundations"),
     cascades: document.getElementById("cascades"),
@@ -79,17 +76,14 @@
       cancelAnimationFrame(state.timerHandle);
       state.timerHandle = 0;
     }
-    els.timerValue.textContent = formatTime(state.timerMs);
   }
 
   function resetTimer() {
     stopTimer();
     state.timerMs = 0;
-    els.timerValue.textContent = "00:00";
   }
 
   function tickTimer() {
-    els.timerValue.textContent = formatTime(currentTimerMs());
     if (state.timerRunning) {
       state.timerHandle = requestAnimationFrame(tickTimer);
     }
@@ -159,7 +153,6 @@
     state.game.autoFoundation = state.settings.autoFoundation;
     state.timerMs = saved.timerMs || 0;
     state.winRecorded = !!saved.winRecorded;
-    els.timerValue.textContent = formatTime(state.timerMs);
     if (game.won) {
       showWin(false);
     }
@@ -263,6 +256,12 @@
     $("win-par").textContent = win.par;
     $("win-time").textContent = win.time;
     $("win-best").hidden = !win.newPersonalBest;
+    fillAllTimeStats({
+      won: $("win-won"),
+      rate: $("win-rate"),
+      fewest: $("win-fewest"),
+      bestScore: $("win-best-score"),
+    });
     els.winOverlay.hidden = false;
     els.winOverlay.classList.toggle("celebrate", !!animate);
   }
@@ -337,27 +336,85 @@
     });
   }
 
+  function courtMarkup(card) {
+    const ink = card.color === "red" ? "#b01028" : "#1b2430";
+    const gold = "#e0b423";
+    const robe = card.color === "red" ? "#c81e3a" : "#1d4f9c";
+    const trim = card.color === "red" ? "#f3d27a" : "#d7e6ff";
+    if (card.rank === 11) {
+      return (
+        '<svg viewBox="0 0 40 56" aria-hidden="true">' +
+        '<rect x="1" y="1" width="38" height="54" rx="2" fill="#fffdf8" stroke="' + ink + '" stroke-width="1.2"/>' +
+        '<path d="M8 24h24v26H8z" fill="' + robe + '"/>' +
+        '<path d="M12 28h16v18H12z" fill="' + trim + '"/>' +
+        '<circle cx="20" cy="18" r="7.2" fill="#f4d3b4"/>' +
+        '<path d="M11 16c1.5-8 16.5-8 18 0l-2 3H13z" fill="' + gold + '"/>' +
+        '<rect x="12" y="15" width="16" height="2.2" fill="#8a6410"/>' +
+        '<circle cx="17.2" cy="18.2" r="0.9" fill="' + ink + '"/>' +
+        '<circle cx="22.8" cy="18.2" r="0.9" fill="' + ink + '"/>' +
+        '<path d="M17 21.4c1.4 1.2 4.6 1.2 6 0" fill="none" stroke="' + ink + '" stroke-width="0.8"/>' +
+        '<rect x="18.4" y="33" width="3.2" height="10" fill="' + gold + '"/>' +
+        "</svg>"
+      );
+    }
+    if (card.rank === 12) {
+      return (
+        '<svg viewBox="0 0 40 56" aria-hidden="true">' +
+        '<rect x="1" y="1" width="38" height="54" rx="2" fill="#fffdf8" stroke="' + ink + '" stroke-width="1.2"/>' +
+        '<path d="M9 25c0 0 2 25 11 25s11-25 11-25z" fill="' + robe + '"/>' +
+        '<path d="M13 29h14v16H13z" fill="#f8e8f4"/>' +
+        '<circle cx="20" cy="18.5" r="7" fill="#f4d3b4"/>' +
+        '<path d="M10 15l3.2 3.4L20 9.5l6.8 8.9L30 15l-1.6 6.2H11.6z" fill="' + gold + '"/>' +
+        '<circle cx="17.3" cy="18.6" r="0.9" fill="' + ink + '"/>' +
+        '<circle cx="22.7" cy="18.6" r="0.9" fill="' + ink + '"/>' +
+        '<path d="M17.2 21.6c1.3 1.1 4.3 1.1 5.6 0" fill="none" stroke="' + ink + '" stroke-width="0.8"/>' +
+        '<circle cx="20" cy="36" r="2.1" fill="' + gold + '"/>' +
+        "</svg>"
+      );
+    }
+    return (
+      '<svg viewBox="0 0 40 56" aria-hidden="true">' +
+      '<rect x="1" y="1" width="38" height="54" rx="2" fill="#fffdf8" stroke="' + ink + '" stroke-width="1.2"/>' +
+      '<path d="M8 26h24v24H8z" fill="' + robe + '"/>' +
+      '<path d="M12 30h16v16H12z" fill="' + trim + '"/>' +
+      '<circle cx="20" cy="19" r="7.1" fill="#f4d3b4"/>' +
+      '<path d="M9 14h22l-2.4 5.4H11.4z" fill="' + gold + '"/>' +
+      '<rect x="11" y="9.5" width="3.4" height="5.2" fill="' + gold + '"/>' +
+      '<rect x="18.3" y="7.6" width="3.4" height="7" fill="' + gold + '"/>' +
+      '<rect x="25.6" y="9.5" width="3.4" height="5.2" fill="' + gold + '"/>' +
+      '<circle cx="17.3" cy="18.8" r="0.9" fill="' + ink + '"/>' +
+      '<circle cx="22.7" cy="18.8" r="0.9" fill="' + ink + '"/>' +
+      '<path d="M14.5 22.2c1.8 4.4 9.2 4.4 11 0v3.4c-2.2 2.4-8.8 2.4-11 0z" fill="#6a4324"/>' +
+      '<rect x="18.5" y="34" width="3" height="9" fill="' + gold + '"/>' +
+      "</svg>"
+    );
+  }
+
   function cardElement(card, loc, extraClass) {
     const el = document.createElement("button");
     el.type = "button";
-    el.className = "card " + card.color + (extraClass ? " " + extraClass : "");
+    el.className =
+      "card " +
+      card.color +
+      (card.rankLabel === "10" ? " rank-10" : "") +
+      (extraClass ? " " + extraClass : "");
     el.dataset.cardId = String(card.id);
     el.dataset.locType = loc.type;
     el.dataset.locIndex = String(loc.index);
+    el.dataset.rank = card.rankLabel;
     if (loc.cardIndex != null) el.dataset.cardIndex = String(loc.cardIndex);
     el.setAttribute("aria-label", card.rankLabel + " of " + suitName(card.suit));
+    const face =
+      card.rank >= 11
+        ? '<span class="card-face">' + courtMarkup(card) + "</span>"
+        : '<span class="card-pip">' + card.suitSymbol + "</span>";
     el.innerHTML =
-      '<span class="card-corner top"><span class="rank">' +
+      '<span class="card-header"><span class="rank">' +
       card.rankLabel +
       '</span><span class="suit">' +
       card.suitSymbol +
-      '</span></span><span class="card-pip">' +
-      card.suitSymbol +
-      '</span><span class="card-corner bottom"><span class="rank">' +
-      card.rankLabel +
-      '</span><span class="suit">' +
-      card.suitSymbol +
-      "</span></span>";
+      "</span></span>" +
+      face;
     return el;
   }
 
@@ -397,11 +454,6 @@
   function renderHud() {
     const game = state.game;
     els.dealLabel.textContent = Engine.describeDeal(game);
-    els.movesValue.textContent = String(game.moves);
-    els.scoreValue.textContent = String(Engine.scoreForMoves(game.moves));
-    const par = Engine.parStatus(game.moves);
-    els.parValue.textContent = Engine.parLabel(game.moves);
-    els.parValue.dataset.par = par;
     els.undoBtn.disabled = !Engine.canUndo(game) || state.autoPlaying;
     els.hintBtn.disabled = game.won || state.autoPlaying;
     const canAuto = Engine.canAutoComplete(game) && !state.autoPlaying;
@@ -411,9 +463,40 @@
   function render() {
     if (!state.game) return;
     renderHud();
-    renderFreeCells();
     renderFoundations();
+    renderFreeCells();
     renderCascades();
+    layoutBoard();
+  }
+
+  function cssPx(name) {
+    return parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 0;
+  }
+
+  function layoutBoard() {
+    if (!state.game || !els.cascades) return;
+    const sample =
+      els.cascades.querySelector(".card, .cascade-empty") ||
+      document.querySelector(".slot");
+    const cardH = sample ? sample.offsetHeight : cssPx("--card-h");
+    const headerH = Math.max(18, Math.round(cardH * (0.52 / 1.46)));
+    const maxLen = state.game.cascades.reduce(function (max, pile) {
+      return Math.max(max, pile.length);
+    }, 1);
+    const available = Math.max(cardH, els.cascades.clientHeight - 2);
+    const preferred = headerH + 5;
+    const minOverlap = Math.max(18, headerH + 1);
+    let overlap = preferred;
+    if (maxLen > 1) {
+      const fit = (available - cardH) / (maxLen - 1);
+      overlap = Math.max(minOverlap, Math.min(preferred, fit));
+    }
+    document.documentElement.style.setProperty("--overlap", overlap + "px");
+    document.documentElement.style.setProperty("--header-h", headerH + "px");
+    Array.prototype.forEach.call(els.cascades.children, function (col, index) {
+      const len = Math.max(1, state.game.cascades[index].length);
+      col.style.height = cardH + Math.max(0, len - 1) * overlap + "px";
+    });
   }
 
   function renderFreeCells() {
@@ -520,32 +603,12 @@
 
   function handleTap(loc) {
     if (!state.game || state.game.won || state.autoPlaying || !loc) return;
-    const selected = state.selected;
-
-    if (selected) {
-      if (sameLoc(selected, loc) && (loc.type !== "cascade" || loc.cardIndex == null || loc.cardIndex >= selected.cardIndex)) {
-        smartMove(selected);
-        return;
-      }
-      const dest = { type: loc.type, index: loc.index };
-      if (Engine.validateMove(state.game, selected, dest).ok) {
-        tryMove(selected, dest);
-        return;
-      }
-    }
-
     const source = sourceFromTap(loc);
     if (source) {
-      setSelected(source);
+      smartMove(source);
       return;
     }
-
-    if (selected) {
-      showToast("That destination is not legal");
-    } else {
-      state.selected = null;
-      render();
-    }
+    state.selected = null;
   }
 
   function pointerPosition(ev) {
@@ -634,16 +697,12 @@
       el.classList.remove("dragging-source");
     });
 
-    const dx = ev.clientX - drag.startX;
-    const dy = ev.clientY - drag.startY;
-    const moved = Math.hypot(dx, dy) > 10;
-
-    if (drag.dragging && moved) {
+    if (drag.dragging) {
       const dest = dropTargetFromPoint(ev.clientX, ev.clientY);
       if (dest && Engine.validateMove(state.game, drag.source, dest).ok) {
         tryMove(drag.source, dest);
       } else {
-        state.selected = drag.source;
+        state.selected = null;
         render();
         if (dest) showToast("That destination is not legal");
       }
@@ -681,6 +740,18 @@
     endDrag(ev);
   }
 
+  function onPointerCancel(ev) {
+    const drag = state.drag;
+    if (!drag || (drag.pointerId != null && drag.pointerId !== ev.pointerId)) return;
+    state.drag = null;
+    if (drag.ghost) drag.ghost.remove();
+    document.querySelectorAll(".dragging-source").forEach(function (el) {
+      el.classList.remove("dragging-source");
+    });
+    state.selected = null;
+    render();
+  }
+
   function openModal(modal) {
     modal.hidden = false;
   }
@@ -689,14 +760,31 @@
     modal.hidden = true;
   }
 
-  function renderStatsModal() {
+  function fillAllTimeStats(targets) {
     const stats = statsStore.loadStats();
-    $("stat-played").textContent = String(stats.gamesPlayed);
-    $("stat-won").textContent = String(stats.gamesWon);
     const rate = stats.gamesPlayed ? Math.round((stats.gamesWon / stats.gamesPlayed) * 100) : 0;
-    $("stat-rate").textContent = rate + "%";
-    $("stat-fewest").textContent = stats.fewestMoves == null ? "—" : String(stats.fewestMoves);
-    $("stat-best-score").textContent = stats.bestScore == null ? "—" : String(stats.bestScore);
+    if (targets.played) targets.played.textContent = String(stats.gamesPlayed);
+    if (targets.won) targets.won.textContent = String(stats.gamesWon);
+    if (targets.rate) targets.rate.textContent = rate + "%";
+    if (targets.fewest) targets.fewest.textContent = stats.fewestMoves == null ? "—" : String(stats.fewestMoves);
+    if (targets.bestScore) targets.bestScore.textContent = stats.bestScore == null ? "—" : String(stats.bestScore);
+    return stats;
+  }
+
+  function renderStatsModal() {
+    if (state.game) {
+      $("stat-moves").textContent = String(state.game.moves);
+      $("stat-score").textContent = String(Engine.scoreForMoves(state.game.moves));
+      $("stat-par").textContent = Engine.parLabel(state.game.moves);
+      $("stat-time").textContent = formatTime(currentTimerMs());
+    }
+    const stats = fillAllTimeStats({
+      played: $("stat-played"),
+      won: $("stat-won"),
+      rate: $("stat-rate"),
+      fewest: $("stat-fewest"),
+      bestScore: $("stat-best-score"),
+    });
     const dealBestEl = $("stat-deal-best");
     if (state.game && state.game.dealKind === "microsoft" && state.game.dealNumber != null) {
       const best = stats.dealBests[String(state.game.dealNumber)];
@@ -715,7 +803,7 @@
     els.app.addEventListener("pointerdown", onPointerDown);
     els.app.addEventListener("pointermove", onPointerMove);
     els.app.addEventListener("pointerup", onPointerUp);
-    els.app.addEventListener("pointercancel", onPointerUp);
+    els.app.addEventListener("pointercancel", onPointerCancel);
 
     els.undoBtn.addEventListener("click", undoMove);
     els.hintBtn.addEventListener("click", showHint);
@@ -781,6 +869,10 @@
     });
     $("win-undo").addEventListener("click", function () {
       undoMove();
+    });
+
+    window.addEventListener("resize", function () {
+      layoutBoard();
     });
 
     document.addEventListener("keydown", function (ev) {
