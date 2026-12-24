@@ -9,6 +9,7 @@
   const els = {
     app: document.getElementById("app"),
     table: document.getElementById("table"),
+    flyLayer: document.getElementById("fly-layer"),
     dealLabel: document.getElementById("deal-label"),
     freeCells: document.getElementById("free-cells"),
     foundations: document.getElementById("foundations"),
@@ -41,7 +42,15 @@
     drag: null,
     toastTimer: 0,
     autoPlaying: false,
+    animating: false,
+    animToken: 0,
+    animTimer: 0,
+    animResolve: null,
   };
+
+  const MOVE_MS = 320;
+  const AUTO_LEAD_MS = 90;
+  const AUTO_STAGGER_MS = 80;
 
   function $(id) {
     return document.getElementById(id);
@@ -121,6 +130,7 @@
     state.winRecorded = false;
     state.lastWin = null;
     state.autoPlaying = false;
+    cancelAnimations();
     resetTimer();
     if (!opts.silent) statsStore.recordGameStarted();
     hideWin();
@@ -137,6 +147,7 @@
     state.winRecorded = false;
     state.lastWin = null;
     state.autoPlaying = false;
+    cancelAnimations();
     resetTimer();
     statsStore.recordGameStarted();
     hideWin();
@@ -183,23 +194,34 @@
     if (state.game && state.game.moves > 0) startTimer();
   }
 
-  function afterSuccessfulMove(result) {
+  function afterSuccessfulMove(result, fromRects) {
     state.selected = null;
     clearHint();
     maybeStartTimer();
     persistGame();
     render();
-    if (result && result.won) onWin();
+    const animation = animateCardMoves(fromRects, { autoIds: autoMoveCardIds(result) });
+    animation.then(function () {
+      if (result && result.won && state.game && state.game.won) onWin();
+    });
+    return animation;
   }
 
-  function tryMove(from, to) {
+  function tryMove(from, to, options) {
     if (!state.game || state.autoPlaying) return false;
+    cancelAnimations();
+    const fromRects = captureBoardRects();
+    if (options && options.dropRects) {
+      Object.keys(options.dropRects).forEach(function (id) {
+        fromRects[id] = options.dropRects[id];
+      });
+    }
     const result = Engine.applyMove(state.game, from, to);
     if (!result.ok) {
       showToast(result.error || "Illegal move");
       return false;
     }
-    afterSuccessfulMove(result);
+    afterSuccessfulMove(result, fromRects);
     return true;
   }
 
@@ -273,6 +295,8 @@
 
   function undoMove() {
     if (!state.game) return;
+    cancelAnimations();
+    const fromRects = captureBoardRects();
     const wasWon = state.game.won;
     const result = Engine.undo(state.game);
     if (!result.ok) {
@@ -288,10 +312,12 @@
     if (state.game.moves === 0) resetTimer();
     persistGame();
     render();
+    animateCardMoves(fromRects);
   }
 
   function showHint() {
     if (!state.game || state.game.won) return;
+    cancelAnimations();
     const hint = Engine.findHint(state.game);
     if (!hint) {
       showToast("No hint available");
@@ -319,21 +345,17 @@
     state.autoPlaying = true;
     startTimer();
     while (state.game && !state.game.won && Engine.canAutoComplete(state.game)) {
+      cancelAnimations();
+      const fromRects = captureBoardRects();
       const step = Engine.autoCompleteStep(state.game);
       if (!step.ok) break;
       persistGame();
       render();
-      await wait(90);
+      await animateCardMoves(fromRects);
     }
     state.autoPlaying = false;
     if (state.game.won) onWin();
     else render();
-  }
-
-  function wait(ms) {
-    return new Promise(function (resolve) {
-      setTimeout(resolve, ms);
-    });
   }
 
   function courtMarkup(card) {
@@ -458,6 +480,135 @@
     els.hintBtn.disabled = game.won || state.autoPlaying;
     const canAuto = Engine.canAutoComplete(game) && !state.autoPlaying;
     els.autoBtn.disabled = !canAuto;
+  }
+
+  function prefersReducedMotion() {
+    return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  function rectFromElement(el) {
+    const box = el.getBoundingClientRect();
+    return { left: box.left, top: box.top, width: box.width, height: box.height };
+  }
+
+  function captureBoardRects() {
+    const rects = {};
+    document.querySelectorAll("#table .card[data-card-id]").forEach(function (el) {
+      rects[el.dataset.cardId] = rectFromElement(el);
+    });
+    return rects;
+  }
+
+  function captureGhostRects(ghost) {
+    const rects = {};
+    if (!ghost) return rects;
+    ghost.querySelectorAll(".card[data-card-id]").forEach(function (el) {
+      rects[el.dataset.cardId] = rectFromElement(el);
+    });
+    return rects;
+  }
+
+  function finishAnimation() {
+    if (els.flyLayer) els.flyLayer.innerHTML = "";
+    document.querySelectorAll(".card.anim-hidden").forEach(function (el) {
+      el.classList.remove("anim-hidden");
+    });
+    if (state.animTimer) {
+      clearTimeout(state.animTimer);
+      state.animTimer = 0;
+    }
+    state.animating = false;
+    const resolve = state.animResolve;
+    state.animResolve = null;
+    if (resolve) resolve();
+  }
+
+  function cancelAnimations() {
+    state.animToken += 1;
+    finishAnimation();
+  }
+
+  function cardIdByLabel(label) {
+    if (!state.game || !label) return null;
+    let found = null;
+    function consider(card) {
+      if (card && card.label === label) found = String(card.id);
+    }
+    state.game.cascades.forEach(function (pile) {
+      pile.forEach(consider);
+    });
+    state.game.foundations.forEach(function (pile) {
+      pile.forEach(consider);
+    });
+    state.game.freeCells.forEach(consider);
+    return found;
+  }
+
+  function autoMoveCardIds(result) {
+    const ids = [];
+    ((result && result.autoMoves) || []).forEach(function (move) {
+      const id = cardIdByLabel(move.card);
+      if (id) ids.push(id);
+    });
+    return ids;
+  }
+
+  function animateCardMoves(fromRects, options) {
+    const opts = options || {};
+    cancelAnimations();
+    const token = state.animToken;
+    if (!fromRects || prefersReducedMotion()) {
+      return Promise.resolve();
+    }
+
+    const autoDelay = {};
+    (opts.autoIds || []).forEach(function (id, index) {
+      autoDelay[id] = AUTO_LEAD_MS + index * AUTO_STAGGER_MS;
+    });
+
+    const flights = [];
+    document.querySelectorAll("#table .card[data-card-id]").forEach(function (el) {
+      const id = el.dataset.cardId;
+      const from = fromRects[id];
+      if (!from) return;
+      const to = rectFromElement(el);
+      if (Math.hypot(to.left - from.left, to.top - from.top) < 1.2) return;
+      const clone = el.cloneNode(true);
+      clone.classList.remove("selected", "hint-source", "dragging-source", "anim-hidden");
+      clone.classList.add("fly-card");
+      clone.setAttribute("tabindex", "-1");
+      clone.style.width = from.width + "px";
+      clone.style.height = from.height + "px";
+      clone.style.transform = "translate3d(" + from.left + "px," + from.top + "px,0)";
+      clone.style.zIndex = String(40 + flights.length);
+      clone.style.transitionDelay = (autoDelay[id] || 0) + "ms";
+      el.classList.add("anim-hidden");
+      els.flyLayer.appendChild(clone);
+      flights.push({ clone: clone, to: to });
+    });
+
+    if (!flights.length) return Promise.resolve();
+
+    state.animating = true;
+    return new Promise(function (resolve) {
+      state.animResolve = resolve;
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          if (token !== state.animToken) return;
+          flights.forEach(function (flight) {
+            flight.clone.style.transform =
+              "translate3d(" + flight.to.left + "px," + flight.to.top + "px,0)";
+          });
+          const maxDelay = flights.reduce(function (max, flight) {
+            return Math.max(max, parseFloat(flight.clone.style.transitionDelay) || 0);
+          }, 0);
+          state.animTimer = setTimeout(function () {
+            if (token !== state.animToken) return;
+            finishAnimation();
+          }, MOVE_MS + maxDelay + 40);
+        });
+      });
+    });
   }
 
   function render() {
@@ -617,6 +768,7 @@
 
   function onPointerDown(ev) {
     if (!state.game || state.game.won || state.autoPlaying) return;
+    cancelAnimations();
     if (ev.button != null && ev.button !== 0) return;
     if (!ev.target.closest("#table")) return;
     const loc = eventLocFromElement(ev.target);
@@ -692,6 +844,7 @@
     const drag = state.drag;
     state.drag = null;
     if (!drag) return;
+    const dropRects = drag.dragging ? captureGhostRects(drag.ghost) : null;
     if (drag.ghost) drag.ghost.remove();
     document.querySelectorAll(".dragging-source").forEach(function (el) {
       el.classList.remove("dragging-source");
@@ -700,7 +853,7 @@
     if (drag.dragging) {
       const dest = dropTargetFromPoint(ev.clientX, ev.clientY);
       if (dest && Engine.validateMove(state.game, drag.source, dest).ok) {
-        tryMove(drag.source, dest);
+        tryMove(drag.source, dest, { dropRects: dropRects });
       } else {
         state.selected = null;
         render();
@@ -872,6 +1025,7 @@
     });
 
     window.addEventListener("resize", function () {
+      cancelAnimations();
       layoutBoard();
     });
 
