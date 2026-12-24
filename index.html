@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="FreeCell" />
+    <meta name="theme-color" content="#0b3d28" />
+    <meta name="description" content="FreeCell solitaire PWA for iPhone. Play classic Microsoft deals offline." />
+    <title>FreeCell</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
+    <link rel="stylesheet" href="./css/styles.css" />
+  </head>
+  <body>
+    <div id="app" class="app">
+      <header class="hud">
+        <div class="hud-top">
+          <button type="button" id="btn-menu" class="icon-btn" aria-label="Game menu">☰</button>
+          <div class="hud-deal">
+            <span class="eyebrow">FreeCell</span>
+            <strong id="deal-label">Deal #1</strong>
+          </div>
+          <button type="button" id="btn-stats" class="icon-btn" aria-label="Statistics">★</button>
+        </div>
+        <div class="hud-stats">
+          <div class="hud-chip">
+            <span>Moves</span>
+            <strong id="moves-value">0</strong>
+          </div>
+          <div class="hud-chip">
+            <span>Score</span>
+            <strong id="score-value">1000</strong>
+          </div>
+          <div class="hud-chip">
+            <span>Par 90</span>
+            <strong id="par-value" data-par="under">Under Par</strong>
+          </div>
+          <div class="hud-chip">
+            <span>Time</span>
+            <strong id="timer-value">00:00</strong>
+          </div>
+        </div>
+      </header>
+
+      <main class="table" id="table">
+        <section class="top-row" aria-label="Free cells and foundations">
+          <div id="free-cells" class="pile-row"></div>
+          <div class="row-gap" aria-hidden="true"></div>
+          <div id="foundations" class="pile-row"></div>
+        </section>
+        <section id="cascades" class="cascades" aria-label="Cascades"></section>
+        <p id="hint-banner" class="hint-banner" hidden></p>
+      </main>
+
+      <footer class="toolbar">
+        <button type="button" id="btn-undo" class="tool-btn">Undo</button>
+        <button type="button" id="btn-hint" class="tool-btn">Hint</button>
+        <button type="button" id="btn-auto" class="tool-btn accent" disabled>Auto</button>
+        <button type="button" id="btn-new" class="tool-btn primary">New</button>
+      </footer>
+    </div>
+
+    <div id="toast" class="toast" hidden></div>
+
+    <div id="menu-modal" class="modal" hidden>
+      <div class="sheet" role="dialog" aria-labelledby="menu-title">
+        <div class="sheet-head">
+          <h2 id="menu-title">New Game</h2>
+          <button type="button" class="icon-btn" data-close="menu-modal" aria-label="Close">✕</button>
+        </div>
+        <label class="field">
+          <span>Microsoft deal number</span>
+          <input id="deal-input" type="number" min="1" step="1" inputmode="numeric" value="1" />
+        </label>
+        <button type="button" id="btn-play-deal" class="sheet-btn primary">Play Deal</button>
+        <button type="button" id="btn-random-deal" class="sheet-btn">Random Deal</button>
+        <button type="button" id="btn-restart-deal" class="sheet-btn">Restart Deal</button>
+        <label class="toggle">
+          <input id="toggle-auto-foundation" type="checkbox" checked />
+          <span>Safe auto-foundation</span>
+        </label>
+        <p class="sheet-note">
+          Numbered deals match classic Microsoft FreeCell. Score starts at 1000 and drops after 52 moves. Par is 90.
+        </p>
+      </div>
+    </div>
+
+    <div id="stats-modal" class="modal" hidden>
+      <div class="sheet" role="dialog" aria-labelledby="stats-title">
+        <div class="sheet-head">
+          <h2 id="stats-title">Statistics</h2>
+          <button type="button" class="icon-btn" data-close="stats-modal" aria-label="Close">✕</button>
+        </div>
+        <dl class="stats-grid">
+          <div><dt>Played</dt><dd id="stat-played">0</dd></div>
+          <div><dt>Won</dt><dd id="stat-won">0</dd></div>
+          <div><dt>Win rate</dt><dd id="stat-rate">0%</dd></div>
+          <div><dt>Fewest moves</dt><dd id="stat-fewest">—</dd></div>
+          <div><dt>Best score</dt><dd id="stat-best-score">—</dd></div>
+          <div><dt>This deal</dt><dd id="stat-deal-best">—</dd></div>
+        </dl>
+        <p class="sheet-note">Personal bests only improve. Undo never lowers a saved record.</p>
+      </div>
+    </div>
+
+    <div id="win-overlay" class="win-overlay" hidden>
+      <div class="win-card">
+        <p class="eyebrow">You won</p>
+        <h2 id="win-deal">Deal #1</h2>
+        <p id="win-best" class="best-badge" hidden>New Personal Best!</p>
+        <dl class="win-stats">
+          <div><dt>Moves</dt><dd id="win-moves">0</dd></div>
+          <div><dt>Score</dt><dd id="win-score">0</dd></div>
+          <div><dt>Rating</dt><dd id="win-rating">—</dd></div>
+          <div><dt>Par</dt><dd id="win-par">—</dd></div>
+          <div><dt>Time</dt><dd id="win-time">00:00</dd></div>
+        </dl>
+        <div class="win-actions">
+          <button type="button" id="win-replay" class="sheet-btn">Replay</button>
+          <button type="button" id="win-undo" class="sheet-btn">Undo</button>
+          <button type="button" id="win-new" class="sheet-btn primary">New Deal</button>
+        </div>
+      </div>
+      <div class="confetti" aria-hidden="true"></div>
+    </div>
+
+    <script src="./js/engine.js"></script>
+    <script src="./js/stats.js"></script>
+    <script src="./js/app.js"></script>
+  </body>
+</html>
