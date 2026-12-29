@@ -741,31 +741,87 @@
     return null;
   }
 
+  function serializePile(pile) {
+    return pile.map(function (card) {
+      return card.id;
+    });
+  }
+
+  function serializeBoard(board) {
+    return {
+      cascades: board.cascades.map(serializePile),
+      freeCells: board.freeCells.map(function (card) {
+        return card ? card.id : null;
+      }),
+      foundations: board.foundations.map(serializePile),
+      moves: board.moves,
+      won: !!board.won,
+    };
+  }
+
+  function serializeSnapshot(snap) {
+    return {
+      board: serializeBoard(snap.board),
+      autoMovesLastTurn: (snap.autoMovesLastTurn || []).slice(),
+    };
+  }
+
+  function restorePile(ids) {
+    if (!Array.isArray(ids)) return [];
+    return ids.map(function (id) {
+      return createCard(id);
+    });
+  }
+
+  function restoreBoard(data) {
+    if (!data || !Array.isArray(data.cascades) || !Array.isArray(data.foundations)) return null;
+    const freeCells = Array.isArray(data.freeCells) ? data.freeCells : [null, null, null, null];
+    return {
+      cascades: data.cascades.map(restorePile),
+      freeCells: freeCells.map(function (id) {
+        return id == null ? null : createCard(id);
+      }),
+      foundations: data.foundations.map(restorePile),
+      moves: data.moves || 0,
+      won: !!data.won,
+    };
+  }
+
+  function restoreSnapshotData(data) {
+    if (!data || typeof data !== "object") return null;
+    const board = restoreBoard(data.board || data);
+    if (!board) return null;
+    return {
+      board: board,
+      autoMovesLastTurn: Array.isArray(data.autoMovesLastTurn) ? data.autoMovesLastTurn.slice() : [],
+    };
+  }
+
+  function restoreHistory(raw) {
+    if (!Array.isArray(raw)) return [];
+    const history = [];
+    for (let i = 0; i < raw.length; i++) {
+      const snap = restoreSnapshotData(raw[i]);
+      if (snap) history.push(snap);
+    }
+    return history;
+  }
+
   function serializeGame(game) {
     return {
-      cascades: game.cascades.map(function (pile) {
-        return pile.map(function (card) {
-          return card.id;
-        });
-      }),
+      cascades: game.cascades.map(serializePile),
       freeCells: game.freeCells.map(function (card) {
         return card ? card.id : null;
       }),
-      foundations: game.foundations.map(function (pile) {
-        return pile.map(function (card) {
-          return card.id;
-        });
-      }),
+      foundations: game.foundations.map(serializePile),
       moves: game.moves,
       autoFoundation: game.autoFoundation,
       dealNumber: game.dealNumber,
       dealKind: game.dealKind,
       won: game.won,
-      initialCascades: game.initialCascades.map(function (pile) {
-        return pile.map(function (card) {
-          return card.id;
-        });
-      }),
+      initialCascades: game.initialCascades.map(serializePile),
+      history: (game.history || []).map(serializeSnapshot),
+      autoMovesLastTurn: (game.autoMovesLastTurn || []).slice(),
     };
   }
 
@@ -794,9 +850,31 @@
     });
     game.moves = data.moves || 0;
     game.won = !!data.won;
-    game.history = [];
-    game.autoMovesLastTurn = [];
+    game.history = restoreHistory(data.history);
+    game.autoMovesLastTurn = Array.isArray(data.autoMovesLastTurn) ? data.autoMovesLastTurn.slice() : [];
     return game;
+  }
+
+  function applySafeAutoMove(game) {
+    if (!game || game.won || !game.autoFoundation) {
+      return { ok: false, error: "No safe auto-foundation move" };
+    }
+    const next = findSafeAutoMove(game);
+    if (!next) return { ok: false, error: "No safe auto-foundation move" };
+    const result = executeMove(game, next.from, next.to);
+    if (!result.ok) return result;
+    game.autoMovesLastTurn = (game.autoMovesLastTurn || []).concat([
+      { from: next.from, to: next.to, card: next.card.label },
+    ]);
+    game.won = isWon(game);
+    return {
+      ok: true,
+      from: next.from,
+      to: next.to,
+      card: next.card,
+      cards: result.cards,
+      won: game.won,
+    };
   }
 
   function describeDeal(game) {
@@ -852,6 +930,7 @@
     canUndo: canUndo,
     isSafeFoundationCard: isSafeFoundationCard,
     runAutoFoundation: runAutoFoundation,
+    applySafeAutoMove: applySafeAutoMove,
     canAutoComplete: canAutoComplete,
     autoCompleteStep: autoCompleteStep,
     autoCompleteAll: autoCompleteAll,

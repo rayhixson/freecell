@@ -1,7 +1,7 @@
 {
   "name": "FreeCell",
   "short_name": "FreeCell",
-  "description": "Classic FreeCell solitaire with Microsoft numbered deals, offline play, and low-move scoring.",
+  "description": "Classic FreeCell solitaire with random deals, offline play, and low-move scoring.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

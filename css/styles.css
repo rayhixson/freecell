@@ -338,6 +338,15 @@ input {
   visibility: hidden;
 }
 
+.anim-underlay {
+  position: fixed;
+  left: 0;
+  top: 0;
+  margin: 0;
+  pointer-events: none;
+  z-index: 34;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fly-card {
     transition-duration: 1ms;
