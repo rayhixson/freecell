@@ -11,7 +11,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="FreeCell" />
     <meta name="theme-color" content="#0d6a38" />
-    <meta name="description" content="FreeCell solitaire PWA for iPhone. Play classic Microsoft deals offline." />
+    <meta name="description" content="FreeCell solitaire PWA for iPhone. Play random deals offline." />
     <title>FreeCell</title>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
@@ -42,10 +42,10 @@
       </main>
 
       <footer class="toolbar">
-        <button type="button" id="btn-undo" class="tool-btn">Undo</button>
         <button type="button" id="btn-hint" class="tool-btn">Hint</button>
         <button type="button" id="btn-auto" class="tool-btn accent" disabled>Auto</button>
         <button type="button" id="btn-new" class="tool-btn primary">New</button>
+        <button type="button" id="btn-undo" class="tool-btn">Undo</button>
       </footer>
     </div>
 
@@ -55,22 +55,16 @@
     <div id="menu-modal" class="modal" hidden>
       <div class="sheet" role="dialog" aria-labelledby="menu-title">
         <div class="sheet-head">
-          <h2 id="menu-title">New Game</h2>
+          <h2 id="menu-title">Game</h2>
           <button type="button" class="icon-btn" data-close="menu-modal" aria-label="Close">✕</button>
         </div>
-        <label class="field">
-          <span>Microsoft deal number</span>
-          <input id="deal-input" type="number" min="1" step="1" inputmode="numeric" value="1" />
-        </label>
-        <button type="button" id="btn-play-deal" class="sheet-btn primary">Play Deal</button>
-        <button type="button" id="btn-random-deal" class="sheet-btn">Random Deal</button>
         <button type="button" id="btn-restart-deal" class="sheet-btn">Restart Deal</button>
         <label class="toggle">
           <input id="toggle-auto-foundation" type="checkbox" checked />
           <span>Safe auto-foundation</span>
         </label>
         <p class="sheet-note">
-          Numbered deals match classic Microsoft FreeCell. Score starts at 1000 and drops after 52 moves. Par is 90.
+          New starts a random deal. Score starts at 1000 and drops after 52 moves. Par is 90.
         </p>
       </div>
     </div>
@@ -95,7 +89,6 @@
           <div><dt>Win rate</dt><dd id="stat-rate">0%</dd></div>
           <div><dt>Fewest moves</dt><dd id="stat-fewest">—</dd></div>
           <div><dt>Best score</dt><dd id="stat-best-score">—</dd></div>
-          <div><dt>This deal</dt><dd id="stat-deal-best">—</dd></div>
         </dl>
         <p class="sheet-note">Personal bests only improve. Undo never lowers a saved record.</p>
       </div>
