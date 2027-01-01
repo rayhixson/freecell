@@ -31,10 +31,10 @@ function foundationsThrough(rank) {
 }
 
 describe("in-progress game check", function () {
-  it("is false for a fresh deal with no moves", function () {
+  it("is true for a fresh deal even with no moves", function () {
     const game = Engine.createGame({ dealNumber: 1, autoFoundation: false });
     assert.equal(game.moves, 0);
-    assert.equal(Engine.isGameInProgress(game), false);
+    assert.equal(Engine.isGameInProgress(game), true);
   });
 
   it("is true after at least one move while the game is unfinished", function () {
@@ -44,6 +44,22 @@ describe("in-progress game check", function () {
     assert.equal(game.moves, 1);
     assert.equal(game.won, false);
     assert.equal(Engine.isGameInProgress(game), true);
+  });
+
+  it("stays true after restoring an unfinished saved game", function () {
+    const fresh = Engine.createGame({ dealNumber: 1, autoFoundation: false });
+    const restoredFresh = Engine.restoreGame(Engine.serializeGame(fresh));
+    assert.ok(restoredFresh);
+    assert.equal(restoredFresh.moves, 0);
+    assert.equal(Engine.isGameInProgress(restoredFresh), true);
+
+    const played = Engine.createGame({ dealNumber: 1, autoFoundation: false });
+    const move = firstLegalMove(played);
+    Engine.applyMove(played, move.from, move.to, { skipAuto: true });
+    const restoredPlayed = Engine.restoreGame(Engine.serializeGame(played));
+    assert.ok(restoredPlayed);
+    assert.equal(restoredPlayed.moves, 1);
+    assert.equal(Engine.isGameInProgress(restoredPlayed), true);
   });
 
   it("is false after the game is won", function () {

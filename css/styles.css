@@ -7,13 +7,18 @@
   --ivory: #ffffff;
   --ink: #141414;
   --red: #d0122d;
+  --safe-top: constant(safe-area-inset-top);
   --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: constant(safe-area-inset-bottom);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: constant(safe-area-inset-left);
   --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: constant(safe-area-inset-right);
   --safe-right: env(safe-area-inset-right, 0px);
   --pad: 3px;
   --gap: 2px;
-  --card-w: calc((100vw - var(--safe-left) - var(--safe-right) - (2 * var(--pad)) - (7 * var(--gap))) / 8);
+  --group-gap: 10px;
+  --card-w: calc((100vw - var(--safe-left) - var(--safe-right) - (2 * var(--pad)) - (6 * var(--gap)) - var(--group-gap)) / 8);
   --card-h: calc(var(--card-w) * 1.46);
   --header-h: calc(var(--card-w) * 0.52);
   --stack: 0;
@@ -32,6 +37,7 @@ body {
   margin: 0;
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
   background: var(--felt-2);
   color: #f4f1e8;
@@ -45,6 +51,9 @@ body {
 body {
   position: fixed;
   inset: 0;
+  min-height: 100%;
+  min-height: -webkit-fill-available;
+  min-height: 100dvh;
 }
 
 button,
@@ -53,12 +62,13 @@ input {
 }
 
 .app {
+  height: 100%;
   height: 100dvh;
-  height: 100vh;
+  max-height: 100dvh;
   display: grid;
   grid-template-rows: auto 1fr auto;
-  padding: calc(var(--safe-top) + 4px) calc(var(--safe-right) + var(--pad)) calc(var(--safe-bottom) + 6px)
-    calc(var(--safe-left) + var(--pad));
+  padding: calc(var(--safe-top) + 6px) calc(var(--safe-right) + var(--pad))
+    calc(var(--safe-bottom) + 12px) calc(var(--safe-left) + var(--pad));
   background:
     radial-gradient(120% 70% at 50% -8%, rgba(255, 255, 255, 0.10), transparent 48%),
     radial-gradient(90% 50% at 50% 110%, rgba(0, 0, 0, 0.22), transparent 55%),
@@ -122,17 +132,27 @@ input {
 
 .top-row,
 .cascades {
+  width: calc(8 * var(--card-w) + 6 * var(--gap) + var(--group-gap));
+  margin-inline: auto;
+}
+
+.top-row {
   display: grid;
-  grid-template-columns: repeat(8, var(--card-w));
-  gap: var(--gap);
+  grid-template-columns: auto auto;
+  column-gap: var(--group-gap);
   justify-content: center;
 }
 
 .pile-row {
-  display: contents;
+  display: grid;
+  grid-template-columns: repeat(4, var(--card-w));
+  gap: var(--gap);
 }
 
 .cascades {
+  display: grid;
+  grid-template-columns: repeat(8, var(--card-w));
+  justify-content: space-between;
   align-content: start;
   min-height: 0;
 }
@@ -159,8 +179,19 @@ input {
   inset: 0;
   display: grid;
   place-items: center;
-  font-size: calc(var(--card-w) * 0.52);
-  opacity: 0.42;
+  opacity: 0.28;
+}
+
+.suit-icon {
+  display: block;
+  fill: currentColor;
+  width: 1em;
+  height: 1em;
+}
+
+.slot-mark .suit-icon {
+  width: calc(var(--card-w) * 0.34);
+  height: calc(var(--card-w) * 0.34);
 }
 
 .slot-mark.red {
@@ -233,9 +264,18 @@ input {
 }
 
 .card .suit {
-  font-size: calc(var(--card-w) * 0.46);
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  width: calc(var(--card-w) * 0.42);
+  height: calc(var(--card-w) * 0.42);
+  margin-top: 2px;
   line-height: 1;
-  margin-top: 1px;
+}
+
+.card .suit .suit-icon {
+  width: 100%;
+  height: 100%;
 }
 
 .card.buried .card-pip,
@@ -251,8 +291,12 @@ input {
   bottom: 2px;
   display: grid;
   place-items: center;
-  font-size: calc(var(--card-w) * 0.62);
   line-height: 1;
+}
+
+.card-pip .suit-icon {
+  width: calc(var(--card-w) * 0.50);
+  height: calc(var(--card-w) * 0.50);
 }
 
 .card-face {
@@ -357,7 +401,8 @@ input {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 6px;
-  padding-top: 6px;
+  padding-top: 8px;
+  padding-bottom: 2px;
 }
 
 .tool-btn {
@@ -625,6 +670,7 @@ input {
     --card-w: 72px;
     --pad: 12px;
     --gap: 6px;
+    --group-gap: 12px;
   }
 
   .app {

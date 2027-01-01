@@ -5,7 +5,7 @@ A complete FreeCell solitaire Progressive Web App built for iPhone portrait scre
 ## Play
 
 - Classic FreeCell: 8 cascades, 4 free cells, 4 foundations.
-- **New** starts a random deal. If a game is already in progress, FreeCell asks for confirmation before ending it. **Restart Deal** in the game menu replays the current layout.
+- **New** starts a random deal. If the current game is not yet won, FreeCell asks for confirmation before ending it, including when no moves have been made. A won game starts the next deal immediately. **Restart Deal** in the game menu replays the current layout.
 - Tap a movable card to smart-move it immediately (foundation, then a matching cascade, then an empty cascade, then a free cell).
 - Drag a single card or a valid sequence to choose a specific destination.
 - Foundations sit on the left of the top row and free cells sit on the right.
