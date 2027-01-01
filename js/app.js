@@ -573,6 +573,24 @@
     );
   }
 
+  function suitSvg(suit) {
+    const paths = [
+      // clubs
+      '<path d="M12 3.1c-2.05 0-3.7 1.62-3.7 3.62 0 .78.25 1.5.67 2.08A3.62 3.62 0 0 0 4.3 12.3c0 2.02 1.64 3.66 3.66 3.66.86 0 1.65-.3 2.27-.8L9.2 20.9h5.6l-1.03-5.74c.62.5 1.41.8 2.27.8 2.02 0 3.66-1.64 3.66-3.66a3.62 3.62 0 0 0-4.67-3.49c.42-.58.67-1.3.67-2.08 0-2-1.65-3.62-3.7-3.62z"/>',
+      // diamonds
+      '<path d="M12 2.2 21.3 12 12 21.8 2.7 12z"/>',
+      // hearts
+      '<path d="M12 20.6S3.4 14.7 3.4 8.85C3.4 6.1 5.5 4.1 8.05 4.1c1.62 0 3.05.86 3.95 2.16C12.9 4.96 14.33 4.1 15.95 4.1c2.55 0 4.65 2 4.65 4.75 0 5.85-8.6 11.75-8.6 11.75z"/>',
+      // spades
+      '<path d="M12 3.2S3.6 9.7 3.6 14.15c0 2.45 1.9 4.2 4.2 4.2 1.28 0 2.4-.58 3.12-1.5L9.3 20.9h5.4l-1.62-4.05c.72.92 1.84 1.5 3.12 1.5 2.3 0 4.2-1.75 4.2-4.2C20.4 9.7 12 3.2 12 3.2z"/>',
+    ];
+    return (
+      '<svg class="suit-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+      paths[suit] +
+      "</svg>"
+    );
+  }
+
   function cardElement(card, loc, extraClass) {
     const el = document.createElement("button");
     el.type = "button";
@@ -587,15 +605,16 @@
     el.dataset.rank = card.rankLabel;
     if (loc.cardIndex != null) el.dataset.cardIndex = String(loc.cardIndex);
     el.setAttribute("aria-label", card.rankLabel + " of " + suitName(card.suit));
+    const pip = suitSvg(card.suit);
     const face =
       card.rank >= 11
         ? '<span class="card-face">' + courtMarkup(card) + "</span>"
-        : '<span class="card-pip">' + card.suitSymbol + "</span>";
+        : '<span class="card-pip">' + pip + "</span>";
     el.innerHTML =
       '<span class="card-header"><span class="rank">' +
       card.rankLabel +
       '</span><span class="suit">' +
-      card.suitSymbol +
+      pip +
       "</span></span>" +
       face;
     return el;
@@ -844,7 +863,7 @@
 
   function renderFoundations() {
     els.foundations.innerHTML = "";
-    const marks = ["♣", "♦", "♥", "♠"];
+    const marks = ["clubs", "diamonds", "hearts", "spades"];
     for (let i = 0; i < 4; i++) {
       const slot = slotElement("foundation", i, "Foundation " + marks[i]);
       slot.dataset.suit = String(i);
@@ -857,7 +876,7 @@
       } else {
         const ghost = document.createElement("span");
         ghost.className = "slot-mark " + (i === 1 || i === 2 ? "red" : "black");
-        ghost.textContent = marks[i];
+        ghost.innerHTML = suitSvg(i);
         slot.appendChild(ghost);
       }
       els.foundations.appendChild(slot);
@@ -1253,11 +1272,50 @@
 
   function registerServiceWorker() {
     if (!("serviceWorker" in navigator)) return;
-    window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js").catch(function () {
-        /* offline install is best-effort during first load */
-      });
+
+    let refreshing = false;
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (!hadController || refreshing) return;
+      refreshing = true;
+      window.location.reload();
     });
+
+    function watchRegistration(registration) {
+      if (!registration) return;
+      registration.update().catch(function () {});
+      if (registration.waiting) {
+        registration.waiting.postMessage({ type: "SKIP_WAITING" });
+      }
+      registration.addEventListener("updatefound", function () {
+        const worker = registration.installing;
+        if (!worker) return;
+        worker.addEventListener("statechange", function () {
+          if (worker.state === "installed" && navigator.serviceWorker.controller) {
+            worker.postMessage({ type: "SKIP_WAITING" });
+          }
+        });
+      });
+    }
+
+    function checkForUpdates() {
+      navigator.serviceWorker.getRegistration().then(watchRegistration).catch(function () {});
+    }
+
+    window.addEventListener("load", function () {
+      navigator.serviceWorker
+        .register("./sw.js", { updateViaCache: "none" })
+        .then(watchRegistration)
+        .catch(function () {
+          /* offline install is best-effort during first load */
+        });
+    });
+
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible") checkForUpdates();
+    });
+    window.addEventListener("pageshow", checkForUpdates);
+    window.addEventListener("focus", checkForUpdates);
   }
 
   function boot() {

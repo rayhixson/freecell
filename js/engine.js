@@ -495,7 +495,7 @@
   }
 
   function isGameInProgress(game) {
-    return !!(game && !game.won && !isWon(game) && (game.moves | 0) > 0);
+    return !!(game && !game.won && !isWon(game));
   }
 
   function cloneForSimulation(game) {
