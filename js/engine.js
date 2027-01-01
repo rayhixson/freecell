@@ -494,6 +494,40 @@
     return remainingCardCount(game) > 0;
   }
 
+  function isGameInProgress(game) {
+    return !!(game && !game.won && !isWon(game) && (game.moves | 0) > 0);
+  }
+
+  function cloneForSimulation(game) {
+    return {
+      cascades: game.cascades.map(clonePile),
+      freeCells: game.freeCells.map(cloneCard),
+      foundations: game.foundations.map(clonePile),
+      moves: game.moves,
+      history: [],
+      autoFoundation: game.autoFoundation !== false,
+      dealNumber: game.dealNumber,
+      dealKind: game.dealKind,
+      won: !!game.won,
+      initialCascades: (game.initialCascades || game.cascades).map(clonePile),
+      autoMovesLastTurn: [],
+    };
+  }
+
+  function canFinishAutomatically(game) {
+    if (!game || game.won) return false;
+    if (remainingCardCount(game) <= 0) return false;
+    const sim = cloneForSimulation(game);
+    let guard = 0;
+    while (!sim.won && sim.autoFoundation && guard++ < 52) {
+      const step = applySafeAutoMove(sim);
+      if (!step.ok) break;
+    }
+    if (sim.won) return true;
+    if (!canAutoComplete(sim)) return false;
+    return autoCompleteAll(sim).ok;
+  }
+
   function remainingCardCount(game) {
     let n = 0;
     for (let i = 0; i < 8; i++) n += game.cascades[i].length;
@@ -932,6 +966,8 @@
     runAutoFoundation: runAutoFoundation,
     applySafeAutoMove: applySafeAutoMove,
     canAutoComplete: canAutoComplete,
+    canFinishAutomatically: canFinishAutomatically,
+    isGameInProgress: isGameInProgress,
     autoCompleteStep: autoCompleteStep,
     autoCompleteAll: autoCompleteAll,
     findHint: findHint,
