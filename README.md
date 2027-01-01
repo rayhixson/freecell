@@ -5,11 +5,11 @@ A complete FreeCell solitaire Progressive Web App built for iPhone portrait scre
 ## Play
 
 - Classic FreeCell: 8 cascades, 4 free cells, 4 foundations.
-- **New** starts a random deal immediately. **Restart Deal** in the game menu replays the current layout.
+- **New** starts a random deal. If a game is already in progress, FreeCell asks for confirmation before ending it. **Restart Deal** in the game menu replays the current layout.
 - Tap a movable card to smart-move it immediately (foundation, then a matching cascade, then an empty cascade, then a free cell).
 - Drag a single card or a valid sequence to choose a specific destination.
 - Foundations sit on the left of the top row and free cells sit on the right.
-- **Undo** (right side of the toolbar), **Hint**, toggleable safe auto-foundation, and **Auto** when every remaining cascade is ordered. Undo history is saved with the current game, so it still works after closing the app.
+- **Undo** (right side of the toolbar), **Hint**, toggleable safe auto-foundation, and **Auto** when every remaining cascade is ordered. When the rest of the game is guaranteed auto-play, the remaining cards fly home quickly. Undo history is saved with the current game, so it still works after closing the app.
 - Low-move scoring: start at 1000, lose 8 points for every move past 52, par 90. Moves, score, par, and time stay off the playfield and appear on the win screen and in Statistics.
 
 ## Deploy the static site
@@ -58,10 +58,10 @@ Then visit `http://localhost:4173/freecell/`.
 
 ## Tests
 
-Run the engine persistence tests with:
+Run the engine tests with:
 
 ```bash
-node --test test/undo-history.test.js
+node --test
 ```
 
 GitHub Pages path checks for this repo:

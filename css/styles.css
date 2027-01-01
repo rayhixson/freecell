@@ -329,7 +329,7 @@ input {
   margin: 0;
   pointer-events: none;
   transition-property: transform;
-  transition-duration: 320ms;
+  transition-duration: var(--fly-ms, 320ms);
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
 }
@@ -422,6 +422,30 @@ input {
 .best-badge[hidden],
 .tool-btn[hidden] {
   display: none !important;
+}
+
+.confirm-modal {
+  place-items: center;
+  z-index: 60;
+}
+
+.confirm-sheet h2 {
+  margin: 0 0 8px;
+}
+
+.confirm-sheet .sheet-note {
+  margin: 0 0 14px;
+}
+
+.confirm-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.confirm-actions .sheet-btn {
+  margin: 0;
+  min-height: 48px;
 }
 
 .sheet,

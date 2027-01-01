@@ -22,6 +22,7 @@
     menuBtn: document.getElementById("btn-menu"),
     statsModal: document.getElementById("stats-modal"),
     menuModal: document.getElementById("menu-modal"),
+    confirmModal: document.getElementById("confirm-modal"),
     winOverlay: document.getElementById("win-overlay"),
     hintBanner: document.getElementById("hint-banner"),
     toast: document.getElementById("toast"),
@@ -50,6 +51,7 @@
   };
 
   const MOVE_MS = 320;
+  const FAST_FINISH_BUDGET_MS = 1850;
 
   function $(id) {
     return document.getElementById(id);
@@ -205,7 +207,11 @@
     await animateCardMoves(fromRects, { underlayCards: underlayCards });
     if (session !== state.session) return;
     render();
-    await playSafeAutoMoves();
+    if (Engine.canFinishAutomatically(state.game)) {
+      await maybeFinishAutomatically();
+    } else {
+      await playSafeAutoMoves();
+    }
     if (session !== state.session) return;
     if (state.game && state.game.won) onWin();
     else render();
@@ -343,31 +349,157 @@
     return "column " + (to.index + 1);
   }
 
+  function waitMs(ms) {
+    return new Promise(function (resolve) {
+      setTimeout(resolve, Math.max(0, ms | 0));
+    });
+  }
+
+  function fastFinishTiming(cardCount) {
+    const n = Math.max(1, cardCount | 0);
+    const durationMs = prefersReducedMotion() ? 1 : 140;
+    const staggerMs =
+      n <= 1 ? 0 : Math.max(16, Math.min(46, Math.floor((FAST_FINISH_BUDGET_MS - durationMs) / (n - 1))));
+    return { durationMs: durationMs, staggerMs: staggerMs };
+  }
+
+  function addAnimationUnderlays(underlayCards) {
+    const presentIds = {};
+    document.querySelectorAll("#table .card[data-card-id]").forEach(function (el) {
+      presentIds[el.dataset.cardId] = true;
+    });
+    (underlayCards || []).forEach(function (info) {
+      if (!info || presentIds[info.id] || !info.rect) return;
+      if (els.flyLayer.querySelector('.anim-underlay[data-card-id="' + info.id + '"]')) return;
+      const underlay = cardElement(Engine.createCard(Number(info.id)), {
+        type: info.locType || "foundation",
+        index: Number(info.locIndex) || 0,
+      });
+      underlay.classList.add("anim-underlay", "exposed");
+      underlay.classList.remove("buried", "selected", "hint-source");
+      underlay.setAttribute("tabindex", "-1");
+      underlay.style.width = info.rect.width + "px";
+      underlay.style.height = info.rect.height + "px";
+      underlay.style.transform = "translate3d(" + info.rect.left + "px," + info.rect.top + "px,0)";
+      els.flyLayer.appendChild(underlay);
+    });
+  }
+
+  function hideFlyingTableCards(flyingIds) {
+    Object.keys(flyingIds).forEach(function (id) {
+      const el = document.querySelector('#table .card[data-card-id="' + id + '"]');
+      if (el) el.classList.add("anim-hidden");
+    });
+  }
+
+  function launchCardFlights(fromRects, durationMs, flyingIds) {
+    const flights = [];
+    document.querySelectorAll("#table .card[data-card-id]").forEach(function (el) {
+      const id = el.dataset.cardId;
+      const from = fromRects[id];
+      if (!from) return;
+      const to = rectFromElement(el);
+      if (Math.hypot(to.left - from.left, to.top - from.top) < 1.2) return;
+      const clone = el.cloneNode(true);
+      clone.classList.remove("selected", "hint-source", "dragging-source", "anim-hidden");
+      clone.classList.add("fly-card");
+      clone.setAttribute("tabindex", "-1");
+      clone.style.width = from.width + "px";
+      clone.style.height = from.height + "px";
+      clone.style.transform = "translate3d(" + from.left + "px," + from.top + "px,0)";
+      clone.style.zIndex = String(40 + Object.keys(flyingIds).length + flights.length);
+      clone.style.transitionDuration = durationMs + "ms";
+      el.classList.add("anim-hidden");
+      els.flyLayer.appendChild(clone);
+      flyingIds[id] = true;
+      flights.push({ clone: clone, to: to });
+    });
+    if (!flights.length) return;
+    requestAnimationFrame(function () {
+      flights.forEach(function (flight) {
+        flight.clone.style.transform =
+          "translate3d(" + flight.to.left + "px," + flight.to.top + "px,0)";
+      });
+    });
+  }
+
+  async function runFastFinishLoop(nextStep) {
+    const session = state.session;
+    const timing = fastFinishTiming(Engine.remainingCardCount(state.game));
+    const flyingIds = {};
+    cancelAnimations();
+    state.animating = true;
+    try {
+      while (state.game && !state.game.won && session === state.session) {
+        const boardSnap = captureBoardSnapshot();
+        const step = nextStep();
+        if (!step.ok) break;
+        persistGame();
+        render();
+        addAnimationUnderlays(boardSnap.cards);
+        launchCardFlights(boardSnap.rects, timing.durationMs, flyingIds);
+        hideFlyingTableCards(flyingIds);
+        keepCoveredDestinationsVisible();
+        if (!state.game.won) await waitMs(timing.staggerMs);
+      }
+      await waitMs(timing.durationMs + 24);
+    } finally {
+      if (session === state.session) finishAnimation();
+    }
+  }
+
+  function nextAutomaticFinishStep() {
+    if (state.game.autoFoundation) {
+      const safe = Engine.applySafeAutoMove(state.game);
+      if (safe.ok) return safe;
+    }
+    if (Engine.canAutoComplete(state.game)) {
+      return Engine.autoCompleteStep(state.game);
+    }
+    return { ok: false };
+  }
+
   async function runAutoComplete() {
     if (!state.game || state.autoPlaying) return;
     if (!Engine.canAutoComplete(state.game)) {
       showToast("Cascades are not fully ordered yet");
       return;
     }
+    const session = state.session;
     state.autoPlaying = true;
     startTimer();
-    while (state.game && !state.game.won && Engine.canAutoComplete(state.game)) {
-      cancelAnimations();
-      const boardSnap = captureBoardSnapshot();
-      const step = Engine.autoCompleteStep(state.game);
-      if (!step.ok) break;
-      persistGame();
-      render();
-      await animateCardMoves(boardSnap.rects, { underlayCards: boardSnap.cards });
-      render();
+    try {
+      await runFastFinishLoop(function () {
+        if (!Engine.canAutoComplete(state.game)) return { ok: false };
+        return Engine.autoCompleteStep(state.game);
+      });
+    } finally {
+      if (session === state.session) state.autoPlaying = false;
     }
-    state.autoPlaying = false;
-    if (state.game.won) onWin();
+    if (session !== state.session) return;
+    if (state.game && state.game.won) onWin();
+    else render();
+  }
+
+  async function maybeFinishAutomatically() {
+    if (!state.game || state.game.won || state.autoPlaying) return;
+    if (!Engine.canFinishAutomatically(state.game)) return;
+    const session = state.session;
+    state.autoPlaying = true;
+    startTimer();
+    try {
+      await runFastFinishLoop(nextAutomaticFinishStep);
+    } finally {
+      if (session === state.session) state.autoPlaying = false;
+    }
+    if (session !== state.session) return;
+    if (state.game && state.game.won) onWin();
     else render();
   }
 
   async function playSafeAutoMoves() {
     if (!state.game || !state.game.autoFoundation || state.game.won) return;
+    if (Engine.canFinishAutomatically(state.game)) return;
     const session = state.session;
     state.autoPlaying = true;
     renderHud();
@@ -583,6 +715,8 @@
     const opts = options || {};
     cancelAnimations();
     const token = state.animToken;
+    const durationMs = opts.durationMs == null ? MOVE_MS : Math.max(1, opts.durationMs | 0);
+    const settleMs = opts.settleMs == null ? 40 : Math.max(0, opts.settleMs | 0);
     if (!fromRects || prefersReducedMotion()) {
       return Promise.resolve();
     }
@@ -621,6 +755,7 @@
       clone.style.height = from.height + "px";
       clone.style.transform = "translate3d(" + from.left + "px," + from.top + "px,0)";
       clone.style.zIndex = String(40 + flights.length);
+      clone.style.transitionDuration = durationMs + "ms";
       el.classList.add("anim-hidden");
       els.flyLayer.appendChild(clone);
       flights.push({ clone: clone, to: to });
@@ -646,7 +781,7 @@
           state.animTimer = setTimeout(function () {
             if (token !== state.animToken) return;
             finishAnimation();
-          }, MOVE_MS + 40);
+          }, durationMs + settleMs);
         });
       });
     });
@@ -954,6 +1089,38 @@
     modal.hidden = true;
   }
 
+  function isConfirmOpen() {
+    return els.confirmModal && !els.confirmModal.hidden;
+  }
+
+  function closeConfirmNew() {
+    if (els.confirmModal) closeModal(els.confirmModal);
+  }
+
+  function openConfirmNew() {
+    closeModal(els.menuModal);
+    closeModal(els.statsModal);
+    openModal(els.confirmModal);
+    const cancelBtn = $("confirm-cancel");
+    if (cancelBtn) cancelBtn.focus();
+  }
+
+  function requestNewGame() {
+    if (Engine.isGameInProgress(state.game)) {
+      openConfirmNew();
+      return;
+    }
+    closeConfirmNew();
+    hideWin();
+    startDeal({});
+  }
+
+  function confirmNewGame() {
+    closeConfirmNew();
+    hideWin();
+    startDeal({});
+  }
+
   function fillAllTimeStats(targets) {
     const stats = statsStore.loadStats();
     const rate = stats.gamesPlayed ? Math.round((stats.gamesWon / stats.gamesPlayed) * 100) : 0;
@@ -997,7 +1164,7 @@
       runAutoComplete();
     });
     els.newBtn.addEventListener("click", function () {
-      startDeal({});
+      requestNewGame();
     });
     els.menuBtn.addEventListener("click", function () {
       clearHint();
@@ -1018,6 +1185,10 @@
       });
     });
 
+    $("btn-menu-new").addEventListener("click", function () {
+      closeModal(els.menuModal);
+      requestNewGame();
+    });
     $("btn-restart-deal").addEventListener("click", function () {
       closeModal(els.menuModal);
       restartDeal();
@@ -1032,8 +1203,17 @@
     });
 
     $("win-new").addEventListener("click", function () {
-      hideWin();
-      startDeal({});
+      requestNewGame();
+    });
+
+    $("confirm-cancel").addEventListener("click", function () {
+      closeConfirmNew();
+    });
+    $("confirm-new").addEventListener("click", function () {
+      confirmNewGame();
+    });
+    els.confirmModal.addEventListener("click", function (ev) {
+      if (ev.target === els.confirmModal) closeConfirmNew();
     });
     $("win-replay").addEventListener("click", function () {
       restartDeal();
@@ -1054,6 +1234,10 @@
 
     document.addEventListener("keydown", function (ev) {
       if (ev.key === "Escape") {
+        if (isConfirmOpen()) {
+          closeConfirmNew();
+          return;
+        }
         state.selected = null;
         clearHint();
         closeModal(els.menuModal);
@@ -1083,6 +1267,9 @@
       startDeal({ silent: false });
     } else {
       render();
+      if (Engine.canFinishAutomatically(state.game)) {
+        maybeFinishAutomatically();
+      }
     }
   }
 
